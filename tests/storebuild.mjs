@@ -83,6 +83,7 @@ const survey = (page) => page.evaluate(() => {
     appNote: vis(document.getElementById("plansAppNote")),
     appNoteText: (document.getElementById("plansAppNote") || {}).textContent || "",
     sub: vis(document.getElementById("plansSub")),
+    subText: (document.getElementById("plansSub") || {}).textContent || "",
     sellingOff: window.IZZBAH_TEST.webSellingOff(),
     fineprint: vis(document.querySelector(".plans-fineprint")),
     fineText: (document.querySelector(".plans-fineprint") || {}).textContent || "",
@@ -183,6 +184,12 @@ try {
 
   // Terms have to stay reachable from the point of purchase — but the web
   // wording is about activation codes, which do not exist in this build.
+  /* ⚠️ The line UNDER THE TITLE is the web flow's sentence — «a confirmation
+     email will reach you with the payment method and the activation code». In a
+     store build that is false and steers payment outside the store. It was
+     missed once, when only the fine print below was rewritten. */
+  check("store: the lead-in does not promise an email, a payment method or a code",
+    s.subText !== "" && !/بريد|كود|التفعيل|طريقة الدفع/.test(s.subText), s.subText.slice(0, 70));
   check("store: the terms link survives", s.fineprint && s.termsLink);
   check("store: ...and the fineprint no longer talks about codes",
     !/الأكواد/.test(s.fineText), s.fineText.slice(0, 70));

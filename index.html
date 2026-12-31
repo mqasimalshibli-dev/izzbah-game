@@ -13068,7 +13068,7 @@
     const $ = selector => document.querySelector(selector);
     // Bumped on every deploy — shown in the welcome footer so anyone can tell
     // at a glance whether they're running a stale cached copy of the game.
-    const IZZBAH_BUILD = "2026-10-07.353";
+    const IZZBAH_BUILD = "2026-12-31.354";
 
     // ─────────── UI polish pack (2026-07-24) — one reversible switch ───────────
     // Turns on three cosmetic upgrades together:
@@ -23058,6 +23058,14 @@
         const el = document.getElementById(id);
         if (el) el.hidden = true;
       });
+      // ⚠️ The sub-line under the title is the WEB flow's sentence — «a
+      // confirmation email will reach you with the payment method and the
+      // activation code». In a store build that is false (Apple's sheet takes
+      // the payment) AND it points at paying outside the store, which is exactly
+      // the steering App Review rejects. It was missed when the fine print below
+      // was rewritten; tests/storebuild.mjs now pins it.
+      const sub = document.getElementById("plansSub");
+      if (sub) sub.textContent = "اختر باقتك — يتم الدفع بأمان عبر المتجر وتُضاف الألعاب إلى حسابك فوراً.";
       // Apple wants terms reachable from the point of purchase, so the fineprint
       // STAYS — but its web wording is about activation codes, which do not
       // exist here.

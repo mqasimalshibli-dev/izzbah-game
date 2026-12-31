@@ -47,7 +47,7 @@ import { Purchases, LOG_LEVEL } from "@revenuecat/purchases-capacitor";
 import { Capacitor } from "@capacitor/core";
 
 const RC_API_KEY = {
-  ios: "",      // appl_xxxxxxxx
+  ios: "appl_OvFBwmBJZAOgDgNejwzolBJpbcq",   // public SDK key — meant to ship in the client
   android: "",  // goog_xxxxxxxx
 };
 
