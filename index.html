@@ -13068,7 +13068,7 @@
     const $ = selector => document.querySelector(selector);
     // Bumped on every deploy — shown in the welcome footer so anyone can tell
     // at a glance whether they're running a stale cached copy of the game.
-    const IZZBAH_BUILD = "2026-12-31.355";
+    const IZZBAH_BUILD = "2026-12-31.356";
 
     // ─────────── UI polish pack (2026-07-24) — one reversible switch ───────────
     // Turns on three cosmetic upgrades together:
@@ -31783,7 +31783,20 @@
                 const why = String((err && (err.code || err.message)) || "خطأ");
                 const more = (err && err.code && err.message && err.message !== err.code)
                   ? " — " + String(err.message).slice(0, 140) : "";
-                if (typeof showToast === "function") showToast("تعذّر تسجيل الدخول: " + why.slice(0, 140) + more);
+                /* Store build only: some native errors are neither Error nor carry a
+                   code/message, which printed a bare «خطأ». Dump every own field and
+                   the build, so a TestFlight screenshot alone is enough to diagnose. */
+                let dump = "";
+                if (isStoreBuild()) {
+                  try {
+                    const o = {};
+                    if (err && typeof err === "object") {
+                      Object.getOwnPropertyNames(err).forEach(k => { o[k] = String(err[k]).slice(0, 90); });
+                    } else { o.value = String(err); }
+                    dump = " [b" + String(IZZBAH_BUILD).split(".").pop() + " " + typeof err + " " + JSON.stringify(o).slice(0, 260) + "]";
+                  } catch (e) { dump = " [b" + String(IZZBAH_BUILD).split(".").pop() + " dump-failed]"; }
+                }
+                if (typeof showToast === "function") showToast("تعذّر تسجيل الدخول: " + why.slice(0, 140) + more + dump);
               };
               if (currentUser) {
                 auth.signOut().then(() => setAuthUI(null)).catch(onErr);
