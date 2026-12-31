@@ -13068,7 +13068,7 @@
     const $ = selector => document.querySelector(selector);
     // Bumped on every deploy — shown in the welcome footer so anyone can tell
     // at a glance whether they're running a stale cached copy of the game.
-    const IZZBAH_BUILD = "2026-12-31.354";
+    const IZZBAH_BUILD = "2026-12-31.355";
 
     // ─────────── UI polish pack (2026-07-24) — one reversible switch ───────────
     // Turns on three cosmetic upgrades together:
@@ -31777,7 +31777,13 @@
                     "حدث خلل في التطبيق. أعد تشغيله وحاول مرة أخرى، وإذا تكرّر الأمر راسلنا.");
                   return;
                 }
-                if (typeof showToast === "function") showToast("تعذّر تسجيل الدخول: " + ((err && err.code) || "خطأ"));
+                /* ⚠️ A native plugin error carries its reason in .message, often with no
+                   usable .code, so «خطأ» alone made a failed Google sign-in on the
+                   iPhone impossible to diagnose. Append the message (clipped). */
+                const why = String((err && (err.code || err.message)) || "خطأ");
+                const more = (err && err.code && err.message && err.message !== err.code)
+                  ? " — " + String(err.message).slice(0, 140) : "";
+                if (typeof showToast === "function") showToast("تعذّر تسجيل الدخول: " + why.slice(0, 140) + more);
               };
               if (currentUser) {
                 auth.signOut().then(() => setAuthUI(null)).catch(onErr);
