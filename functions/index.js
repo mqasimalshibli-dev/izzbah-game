@@ -315,7 +315,7 @@ const {
 // Apple identifiers. Not secret — the Team ID and Key ID are printed in the
 // developer portal; only the .p8 contents (APPLE_SIGN_IN_KEY) are.
 const APPLE_TEAM_ID = "Z2262MGCU9";
-const APPLE_KEY_ID = "REPLACE_WITH_KEY_ID";
+const APPLE_KEY_ID = "UQJCK485J6";
 const APPLE_CLIENT_ID = "com.izzbah.game"; // the app's bundle id = audience of a NATIVE Apple sign-in
 
 exports.deleteAccount = onCall({ cors: true, secrets: [APPLE_SIGN_IN_KEY] }, async (request) => {
