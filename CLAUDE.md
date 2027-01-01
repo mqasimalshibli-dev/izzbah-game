@@ -1409,6 +1409,29 @@ Single self-contained page, same palette and type system as the game. Marked
       timestamps against the clock, never by that page.
     - Still NOT proven: a real purchase granting games. That needs products in
       App Store Connect / Play Console and a built app.
+  - ⚠️⚠️ **ALL FOUR FUNCTIONS WENT DOWN when the Google Cloud FREE TRIAL ended
+    (found 2027-01-01).** Symptom: RevenueCat's webhook got `500` from a GOOGLE
+    error page (not our plain `error` body), 0 ms latency, 0 requests counted on
+    the Functions dashboard, and Logs Explorer said «The request failed because
+    billing is disabled for this project.» Firebase showed **Spark**; upgrading
+    Firebase to Blaze alone was NOT enough — the banner «Your free trial is over…
+    Upgrade» in the **Google Cloud** console had to be pressed too, and only then
+    did the function answer 200. This also silently killed `deleteAccount`, which
+    the App Store requires (5.1.1(v)). If a function ever returns a Google HTML
+    500/503 with nothing in its own logs, check billing FIRST.
+  - ⚠️ **Sandbox purchases grant ONLY to staff** (`admins/{uid}` or
+    `editors/{uid}`), on purpose. Apple's reviewers buy in sandbox, so the App
+    Review account must be an EDITOR or their test purchase will look broken.
+  - ⚠️ **`identify()` must FINISH before the store sheet opens (build .357).** It
+    was fire-and-forget; the first real purchase ran under an anonymous
+    RevenueCat id, the webhook saw no uid, and RevenueCat's later «transfer» to
+    the account fires NO purchase event. `storePurchase` now awaits it, and
+    `native-store.js` serialises logIn/logOut and checks `getAppUserID()` equals
+    the signed-in uid. A purchase that failed delivery can be re-sent from
+    RevenueCat → Customers → the purchase → View Details → **Retry**; the
+    `rcEvents/{eventId}` record makes it grant once only.
+  - **Verified end to end 2027-01-01:** sandbox purchase → webhook → `granted g2`
+    → `entitlements/{uid}.gamesAllowed`. Still untested: a real (non-sandbox) sale.
   - ⚠️ **`createCheckout` and `paymentWebhook` are NOT deployed, deliberately.**
     They are the dropped Thawani pair. `paymentWebhook` grants games behind a
     shared-header-secret check whose stored value is a throwaway string, and no
