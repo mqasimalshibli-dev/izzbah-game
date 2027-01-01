@@ -63,6 +63,9 @@ window.IZZBAH_AUTH = {
       accessToken: cred.accessToken || null,
       // Present for Apple, undefined for Google. See the note above.
       rawNonce: cred.nonce || undefined,
+      // Apple only: a one-time code the server trades for a token it can REVOKE
+      // when the player deletes their account (App Review 5.1.1(v)).
+      authorizationCode: cred.authorizationCode || undefined,
     };
   },
 };

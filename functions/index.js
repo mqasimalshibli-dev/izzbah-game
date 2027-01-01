@@ -19,6 +19,7 @@ const { getSignedUrl } = require("@aws-sdk/s3-request-presigner");
 const nodemailer = require("nodemailer");
 const { getPack, toBaisa } = require("./lib/packs");
 const { grantDecision, entitlementUpdate, GRANTED, FAILED, PENDING } = require("./lib/grant");
+const { revokeAppleSession } = require("./lib/appleRevoke");
 const { shouldNotifyFeedback, communityEmail, feedbackEmail } = require("./lib/notify");
 
 admin.initializeApp();
@@ -29,6 +30,10 @@ const R2_ACCESS_KEY_ID = defineSecret("R2_ACCESS_KEY_ID");
 const R2_SECRET_ACCESS_KEY = defineSecret("R2_SECRET_ACCESS_KEY");
 const R2_BUCKET = defineSecret("R2_BUCKET");
 const R2_PUBLIC_BASE = defineSecret("R2_PUBLIC_BASE"); // e.g. https://pub-xxxx.r2.dev  (no trailing slash needed)
+// Sign in with Apple .p8 private key (the file's full text), used ONLY to revoke
+// a player's Apple token when they delete their account. Create it with gcloud —
+// the masked firebase prompt crashes in Cloud Shell (see CLAUDE.md).
+const APPLE_SIGN_IN_KEY = defineSecret("APPLE_SIGN_IN_KEY");
 
 // The only extensions the game plays. Keeps the bucket to media, mirrors the
 // client-side MEDIA_URL_RE so a signed URL can never mint a non-media object.
@@ -307,7 +312,13 @@ const {
   communityAction, anonymisePatch, mayErase,
 } = require("./lib/erasure");
 
-exports.deleteAccount = onCall({ cors: true }, async (request) => {
+// Apple identifiers. Not secret — the Team ID and Key ID are printed in the
+// developer portal; only the .p8 contents (APPLE_SIGN_IN_KEY) are.
+const APPLE_TEAM_ID = "Z2262MGCU9";
+const APPLE_KEY_ID = "REPLACE_WITH_KEY_ID";
+const APPLE_CLIENT_ID = "com.izzbah.game"; // the app's bundle id = audience of a NATIVE Apple sign-in
+
+exports.deleteAccount = onCall({ cors: true, secrets: [APPLE_SIGN_IN_KEY] }, async (request) => {
   const gate = mayErase(request.auth && request.auth.uid, request.data && request.data.uid);
   if (!gate.ok) {
     throw new HttpsError(
@@ -317,6 +328,20 @@ exports.deleteAccount = onCall({ cors: true }, async (request) => {
   const uid = gate.uid;
   const db = admin.firestore();
   const report = { erased: [], anonymised: [], messages: 0 };
+
+  // 0. Apple token revocation (5.1.1(v)). Best-effort and FIRST, because the
+  //    authorization code is one-time and short-lived. A failure is recorded and
+  //    never blocks the deletion — an Apple outage must not make a player
+  //    undeletable. The app sends a code only for accounts that signed in with Apple.
+  const appleCode = request.data && request.data.appleAuthCode;
+  if (appleCode) {
+    const r = await revokeAppleSession(appleCode, {
+      teamId: APPLE_TEAM_ID, keyId: APPLE_KEY_ID, clientId: APPLE_CLIENT_ID,
+      privateKey: APPLE_SIGN_IN_KEY.value(),
+    });
+    report.appleRevoked = r.ok;
+    if (!r.ok) console.warn("apple revoke failed:", r.reason);
+  }
 
   // 1. Documents whose id is the uid.
   for (const collection of ERASE_DOCS) {

@@ -7,8 +7,9 @@ The website and PWA never do.
 **Status (build .358, 2027-01-01): ON in the iOS app only.** `AUTH_PROVIDERS`
 has `enabled: storePlatform() === "ios"`, so the website, PWA and Android never
 show it. The native plugin uses Apple's own sheet and returns an ID token plus
-raw nonce, so the **Services ID, return URL and .p8 key of the web flow are NOT
-needed** for the app. What IS needed at Apple/Firebase end: the App ID
+raw nonce, so the **Services ID and return URL of the web flow are NOT needed**
+for sign-in. (The .p8 key IS needed for one thing: revoking the Apple token on
+account deletion — see below.) What IS needed at Apple/Firebase end: the App ID
 capability, the Firebase Apple provider enabled, and the Email Source (step 8).
 Display name: Firebase gets none from a native credential; the two places that
 read `displayName` already fall back to email / «لاعب».
@@ -137,3 +138,28 @@ a player concludes their games are gone.
 
 Nothing to fix, but do not be surprised when it shows up in testing on Safari,
 and do not "fix" it by retrying the popup: the second attempt is blocked too.
+
+
+---
+
+## Account deletion must REVOKE the Apple token (build .359)
+
+App Review 5.1.1(v) + Apple's June 2022 notice: an app with Sign in with Apple
+must revoke the player's Apple token when they delete their account. Deleting our
+own data does not do it.
+
+- **Flow:** at delete time the app asks Apple again (native sheet) for a fresh
+  one-time `authorizationCode` and sends it to `deleteAccount`. The function
+  signs an ES256 `client_secret` with the .p8 key, trades the code for a refresh
+  token (`/auth/token`) and revokes it (`/auth/revoke`). `functions/lib/appleRevoke.js`,
+  `functions/test/appleRevoke.test.mjs`.
+- ⚠️ **Best-effort, never blocking.** Failure is logged and reported as
+  `report.appleRevoked: false`; an Apple outage must not make a player undeletable.
+- ⚠️ **If the player cancels the Apple sheet, the deletion does not proceed.**
+- ⚠️ **Needs three things to work:** the secret `APPLE_SIGN_IN_KEY` (the .p8 text,
+  created with `gcloud secrets create`, NOT the masked firebase prompt), the real
+  `APPLE_KEY_ID` in `functions/index.js`, and a redeploy of `deleteAccount` only.
+  With the placeholder Key ID, revocation fails silently (`apple revoke failed:
+  token-400` in the function log) while deletion still succeeds.
+- Accounts that linked Apple but are deleted from the website cannot be revoked
+  (no native sheet there); accepted.

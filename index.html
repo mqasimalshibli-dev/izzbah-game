@@ -13068,7 +13068,7 @@
     const $ = selector => document.querySelector(selector);
     // Bumped on every deploy — shown in the welcome footer so anyone can tell
     // at a glance whether they're running a stale cached copy of the game.
-    const IZZBAH_BUILD = "2027-01-01.358";
+    const IZZBAH_BUILD = "2027-01-01.359";
 
     // ─────────── UI polish pack (2026-07-24) — one reversible switch ───────────
     // Turns on three cosmetic upgrades together:
@@ -31630,7 +31630,18 @@
           window.IZZBAH.deleteAccount = function () {
             if (!currentUser) return Promise.reject(new Error("not signed in"));
             if (typeof firebase.functions !== "function") return Promise.reject(new Error("cloud-not-ready"));
-            return firebase.functions().httpsCallable("deleteAccount")({})
+            /* ⚠️ Apple requires its token to be REVOKED when an account that
+               used Sign in with Apple is deleted. The one-time code for that only
+               exists right after an Apple sign-in, so ask Apple again (its own
+               sheet) and send the code with the request. Only for accounts that
+               have Apple linked, and only where the native sheet exists. If the
+               player cancels the sheet the deletion does NOT proceed — nothing
+               has changed yet, and revoking is part of what they asked for. */
+            const hasApple = (currentUser.providerData || []).some(p => p && p.providerId === "apple.com");
+            const getCode = (hasApple && isStoreBuild() && nativeAuthBridge())
+              ? nativeAuthToken("apple.com").then(out => out.authorizationCode || "")
+              : Promise.resolve("");
+            return getCode.then(code => firebase.functions().httpsCallable("deleteAccount")(code ? { appleAuthCode: code } : {}))
               .then(res => {
                 // ⚠️ Kill any pending push FIRST. schedulePush() guards on
                 // `currentUser`, which signOut() clears — but a timer armed
