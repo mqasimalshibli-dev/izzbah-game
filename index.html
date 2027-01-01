@@ -13068,7 +13068,7 @@
     const $ = selector => document.querySelector(selector);
     // Bumped on every deploy — shown in the welcome footer so anyone can tell
     // at a glance whether they're running a stale cached copy of the game.
-    const IZZBAH_BUILD = "2026-12-31.356";
+    const IZZBAH_BUILD = "2027-01-01.357";
 
     // ─────────── UI polish pack (2026-07-24) — one reversible switch ───────────
     // Turns on three cosmetic upgrades together:
@@ -23266,13 +23266,15 @@
        safe to call before the bridge attaches — both are no-ops. It must never
        throw: it runs inside applyAuth, which is on the boot path, and a store
        SDK that is unhappy is not a reason to fail sign-in. */
+    // Returns a promise of true/false: did the SDK accept the uid. Callers on
+    // the boot path ignore it; storePurchase() AWAITS it (see the note there).
     function identifyStoreUser(uid) {
       const s = window.IZZBAH_STORE;
-      if (!s || typeof s.identify !== "function") return;
+      if (!s || typeof s.identify !== "function") return Promise.resolve(false);
       try {
-        const r = s.identify(uid || "");
-        if (r && typeof r.catch === "function") r.catch(e => console.warn("store identify failed", e));
-      } catch (e) { console.warn("store identify failed", e); }
+        return Promise.resolve(s.identify(uid || ""))
+          .then(() => true, e => { console.warn("store identify failed", e); return false; });
+      } catch (e) { console.warn("store identify failed", e); return Promise.resolve(false); }
     }
     async function storePurchase(p) {
       // ⚠️ SIGN-IN FIRST, before the store sheet ever opens. The games are
@@ -23293,12 +23295,23 @@
          and the cost of that race is a completed payment the webhook cannot
          match to anybody. Re-asserting it immediately before the sheet opens is
          cheap and idempotent. */
-      identifyStoreUser(state.myUid);
       // A store build whose bridge never loaded must SAY so. Silence on a
       // purchase button is the worst outcome: the player taps, nothing happens,
       // and they assume they have been charged.
       if (!bridge || !productId) {
         popNote("الشراء غير متاح", "تعذّر فتح المتجر الآن. أعد تشغيل التطبيق وحاول مرة أخرى.");
+        return;
+      }
+      /* ⚠️ AWAIT the identify (.357). It used to be fire-and-forget, so the
+         store sheet opened while logIn was still in flight; the first real
+         sandbox purchase completed under RevenueCat's anonymous id, the webhook
+         saw no uid, and nothing was granted. RevenueCat later "transferred" the
+         purchase to the account, but a transfer fires no new purchase event.
+         If the SDK will not take the uid, the sheet must NOT open. */
+      const named = typeof bridge.identify === "function"
+        ? await identifyStoreUser(state.myUid) : true;
+      if (!named) {
+        popNote("الشراء غير متاح", "تعذّر ربط حسابك بالمتجر. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.");
         return;
       }
       try {

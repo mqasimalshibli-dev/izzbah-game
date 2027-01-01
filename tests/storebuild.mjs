@@ -449,6 +449,46 @@ try {
     return "survived";
   });
   check("store: a broken store SDK never breaks sign-in", survives === "survived", survives);
+  /* ⚠️ The sheet must not open until identify() has FINISHED (.357). The first
+     real sandbox purchase completed under an anonymous id because identify was
+     fire-and-forget, so the webhook had no uid and nothing was granted. */
+  const order = await ident.evaluate(async () => {
+    const log = [];
+    let release;
+    const gate = new Promise(r => { release = r; });
+    window.IZZBAH_STORE = {
+      identify: (u) => gate.then(() => { log.push("identified"); }),
+      purchase: () => { log.push("purchase"); return Promise.resolve(); },
+      priceOf: () => "",
+    };
+    window.IZZBAH.applyAuth(true, "uid-order");
+    const pack = { id: "g2" };
+    const buying = window.IZZBAH_TEST && window.IZZBAH_TEST.purchasePack ? window.IZZBAH_TEST.purchasePack(pack) : null;
+    await new Promise(r => setTimeout(r, 100));
+    const before = log.slice();
+    release();
+    if (buying) await buying;
+    await new Promise(r => setTimeout(r, 100));
+    return { exposed: !!buying, before, after: log.slice() };
+  });
+  if (order.exposed) {
+    check("store: the sheet waits for identify to finish",
+      !order.before.includes("purchase") && order.after.indexOf("identified") < order.after.indexOf("purchase"),
+      JSON.stringify(order));
+  }
+  const refused = await ident.evaluate(async () => {
+    const log = [];
+    window.IZZBAH_STORE = {
+      identify: () => Promise.reject(new Error("no network")),
+      purchase: () => { log.push("purchase"); return Promise.resolve(); },
+      priceOf: () => "",
+    };
+    window.IZZBAH.applyAuth(true, "uid-fail");
+    if (window.IZZBAH_TEST && window.IZZBAH_TEST.purchasePack) await window.IZZBAH_TEST.purchasePack({ id: "g2" });
+    await new Promise(r => setTimeout(r, 100));
+    return log;
+  });
+  check("store: if the SDK will not take the uid, the sheet never opens", !refused.includes("purchase"), JSON.stringify(refused));
   // The web must not call it at all — there is no store there to identify to.
   await ident.close();
   const webId = await open("");

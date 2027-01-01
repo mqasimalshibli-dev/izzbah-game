@@ -53,6 +53,8 @@ const RC_API_KEY = {
 
 let ready = null;
 let priceCache = new Map();
+let identifyChain = Promise.resolve();
+let wantedUid = "";
 
 async function configure() {
   if (ready) return ready;
@@ -90,15 +92,34 @@ async function refreshPrices() {
 
 window.IZZBAH_STORE = {
   async identify(uid) {
-    await configure();
-    // "" means the player signed out. logOut() drops back to a fresh anonymous
-    // id, so the next person on a shared phone cannot buy into this account.
-    if (!uid) { try { await Purchases.logOut(); } catch (e) {} return; }
-    await Purchases.logIn({ appUserID: String(uid) });
+    // Serialised: logIn/logOut calls must finish in the order they were asked,
+    // and purchase() below waits on the tail of this chain.
+    const run = identifyChain.then(async () => {
+      await configure();
+      wantedUid = String(uid || "");
+      // "" means the player signed out. logOut() drops back to a fresh anonymous
+      // id, so the next person on a shared phone cannot buy into this account.
+      if (!uid) { try { await Purchases.logOut(); } catch (e) {} return; }
+      await Purchases.logIn({ appUserID: String(uid) });
+    });
+    identifyChain = run.catch(() => {});
+    return run;
   },
 
   async purchase(productId) {
     await configure();
+    // ⚠️ Never open the sheet while RevenueCat holds an id that is not the
+    // signed-in uid. The first sandbox purchase (2027-01-01) completed under
+    // an anonymous id because logIn was still in flight; RevenueCat only
+    // transferred it afterwards, which fires no purchase event, so no games.
+    await identifyChain;
+    if (wantedUid) {
+      const { appUserID } = await Purchases.getAppUserID();
+      if (appUserID !== wantedUid) {
+        throw Object.assign(new Error("store user is not the signed-in account"),
+                            { code: "izzbah/not-identified" });
+      }
+    }
     const { products } = await Purchases.getProducts({ productIdentifiers: [productId] });
     const product = (products || [])[0];
     if (!product) throw Object.assign(new Error("unknown product " + productId),
