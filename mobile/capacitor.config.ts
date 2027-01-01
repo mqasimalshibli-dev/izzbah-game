@@ -24,10 +24,11 @@ const config: CapacitorConfig = {
     // misconfigured, but the Google handler object never created at all.
     // That is why signIn() throws "Attempt to invoke virtual method
     // ...GoogleAuthProviderHandler.signIn(...) on a null object reference"
-    // rather than a normal auth error. Add "apple.com" here too the day
-    // Sign in with Apple is switched on in index.html.
+    // rather than a normal auth error. "apple.com" is listed because Sign in
+    // with Apple is ON in the iOS build (guideline 4.8) — without it the Apple
+    // handler object is never created and the button throws the same way.
     FirebaseAuthentication: {
-      providers: ['google.com'],
+      providers: ['google.com', 'apple.com'],
     },
   },
 };

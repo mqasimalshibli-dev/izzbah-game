@@ -187,8 +187,15 @@ try {
   const appleSpec = block.slice(0, block.indexOf("},"));
   check("Apple is declared, ready for the day the Services ID exists",
     /"apple\.com"/.test(shipped) && /OAuthProvider\("apple\.com"\)/.test(shipped));
-  check("...but still DISABLED, so nobody meets an OAuth error we cannot fix",
-    /enabled:\s*false/.test(appleSpec), appleSpec.split("\n")[1] || "");
+  /* ⚠️ Apple is ON in the iOS app ONLY (.358). The website has no Services ID, so
+     a web-enabled Apple would fail at the popup with an OAuth error nobody can
+     read. It must be gated on the iOS store platform, never a bare `true`. */
+  check("...enabled for the iOS app ONLY, never for the website",
+    /enabled:\s*storePlatform\(\)\s*===\s*"ios"/.test(appleSpec)
+      && !/enabled:\s*true/.test(appleSpec), appleSpec.split("\n").slice(0, 10).join(" ").slice(0, 160));
+  const cfg = readFileSync(join(ROOT, "mobile", "capacitor.config.ts"), "utf8");
+  check("the native plugin is told to load the Apple handler",
+    /providers:\s*\[[^\]]*'apple\.com'/.test(cfg));
   check("Google is enabled", /"google\.com":\s*\{[^}]*enabled:\s*true/s.test(shipped));
 
   /* ── the SIGN-IN button for Apple, not just the linking row ──────────────

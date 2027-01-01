@@ -4,10 +4,14 @@ App Store guideline **4.8**: an app that offers third-party login must also
 offer Sign in with Apple. عِزبة offers Google, so the native build needs it.
 The website and PWA never do.
 
-The code is written and Apple is **declared but disabled** — see
-`AUTH_PROVIDERS` in `index.html`. Flipping `enabled: true` is the last step, not
-the first: a provider switched on before Apple's end is configured fails at the
-popup with an OAuth error the player cannot act on and you cannot explain.
+**Status (build .358, 2027-01-01): ON in the iOS app only.** `AUTH_PROVIDERS`
+has `enabled: storePlatform() === "ios"`, so the website, PWA and Android never
+show it. The native plugin uses Apple's own sheet and returns an ID token plus
+raw nonce, so the **Services ID, return URL and .p8 key of the web flow are NOT
+needed** for the app. What IS needed at Apple/Firebase end: the App ID
+capability, the Firebase Apple provider enabled, and the Email Source (step 8).
+Display name: Firebase gets none from a native credential; the two places that
+read `displayName` already fall back to email / «لاعب».
 
 ---
 

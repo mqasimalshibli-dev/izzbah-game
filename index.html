@@ -13068,7 +13068,7 @@
     const $ = selector => document.querySelector(selector);
     // Bumped on every deploy — shown in the welcome footer so anyone can tell
     // at a glance whether they're running a stale cached copy of the game.
-    const IZZBAH_BUILD = "2027-01-01.357";
+    const IZZBAH_BUILD = "2027-01-01.358";
 
     // ─────────── UI polish pack (2026-07-24) — one reversible switch ───────────
     // Turns on three cosmetic upgrades together:
@@ -31679,9 +31679,8 @@
           // from where they are standing — gone. Linking is what stops that, and
           // it has to exist before Sign in with Apple ships, not after.
           //
-          // ⚠️ Apple is DECLARED but OFF until the Services ID exists (it needs
-          // the Developer Program). Everything below is provider-agnostic and
-          // works the day `enabled` flips.
+          // ⚠️ Apple is ON in the iOS app only (see its entry below). Everything
+          // here is provider-agnostic, so the web build is unchanged.
           const AUTH_PROVIDERS = {
             "google.com": {
               label: "Google", enabled: true,
@@ -31692,7 +31691,13 @@
               },
             },
             "apple.com": {
-              label: "Apple", enabled: false,
+              /* ⚠️ ON ONLY IN THE iOS APP (.358). Guideline 4.8 binds the NATIVE
+                 build; the website and PWA never offer Apple, and the web flow
+                 would need a Services ID this project does not have. The native
+                 plugin signs in through Apple's own sheet and hands back an ID
+                 token + raw nonce, so none of the web OAuth set-up is involved.
+                 Android is excluded on purpose: Play has no such rule. */
+              label: "Apple", enabled: storePlatform() === "ios",
               make: () => {
                 const p = new firebase.auth.OAuthProvider("apple.com");
                 p.addScope("email"); p.addScope("name");
